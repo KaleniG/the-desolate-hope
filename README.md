@@ -86,7 +86,7 @@ There is also `overlays.default`, which adds `pkgs.the-desolate-hope`.
 
 ```sh
 sudo dpkg --add-architecture i386 && sudo apt update
-sudo apt install wine wine32:i386 7zip xdotool gcc libx11-dev mesa-vulkan-drivers:i386 curl
+sudo apt install wine wine32:i386 7zip xdotool gcc libx11-dev libxrandr-dev mesa-vulkan-drivers:i386 curl
 ```
 
 Then, in the folder with this README:
@@ -100,7 +100,7 @@ Then, in the folder with this README:
 ## Fedora
 
 ```sh
-sudo dnf install wine 7zip xdotool gcc libX11-devel mesa-vulkan-drivers.i686 curl
+sudo dnf install wine 7zip xdotool gcc libX11-devel libXrandr-devel mesa-vulkan-drivers.i686 curl
 ```
 
 Then the same three commands as for [Debian](#debian-ubuntu-mint).
@@ -108,7 +108,7 @@ Then the same three commands as for [Debian](#debian-ubuntu-mint).
 ## Arch
 
 ```sh
-sudo pacman -S wine 7zip xdotool gcc libx11 lib32-vulkan-icd-loader curl
+sudo pacman -S wine 7zip xdotool gcc libx11 libxrandr lib32-vulkan-icd-loader curl
 ```
 
 Then the same three commands as for [Debian](#debian-ubuntu-mint).
@@ -160,6 +160,9 @@ elsewhere, `install` downloads it.
 
 **The black bars.** White pieces of the game's window can stay beside the picture. `bars.c`, a small
 program, paints them black a few times while the game starts.
+
+**While it starts,** the game shows a small window and white areas before its picture. `cover.c`, a
+small program, keeps the screen black until the picture is there.
 
 Tested in December 2026 with Wine 11.21 on NixOS with GNOME. The other systems are not tested.
 

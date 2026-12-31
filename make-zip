@@ -31,6 +31,7 @@ cd "$here"
 cp README.md LICENSE the-desolate-hope icon.png package.nix flake.nix flake.lock make-zip "$work/zip/"
 cp nix/module.nix "$work/zip/nix/"
 cp bars.c "$work/zip/"
+cp cover.c "$work/zip/"
 mkdir -p "$to"
 rm -f "$to/$title.zip"
 (cd "$work/zip" && zip -qr9 "$to/$title.zip" .)

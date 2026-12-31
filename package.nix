@@ -12,6 +12,7 @@
 , gnugrep
 , gnused
 , libx11
+, libxrandr
 , libnotify
 , p7zip
 , util-linux
@@ -44,15 +45,16 @@ stdenv.mkDerivation {
 
   src = lib.fileset.toSource {
     root = ./.;
-    fileset = lib.fileset.unions [ ./the-desolate-hope ./icon.png ./bars.c ];
+    fileset = lib.fileset.unions [ ./the-desolate-hope ./icon.png ./bars.c ./cover.c ];
   };
 
   nativeBuildInputs = [ makeWrapper copyDesktopItems ];
-  buildInputs = [ libx11 ];
+  buildInputs = [ libx11 libxrandr ];
   dontConfigure = true;
   buildPhase = ''
     runHook preBuild
     $CC -O2 -Wall -Wextra -o bars bars.c -lX11
+    $CC -O2 -Wall -Wextra -o cover cover.c -lX11 -lXrandr
     runHook postBuild
   '';
 
@@ -75,11 +77,12 @@ stdenv.mkDerivation {
     mkdir -p $out/share/the-desolate-hope
     tar -xzf ${dxvk} -C $out/share/the-desolate-hope --strip-components=2 dxvk-2.7.1/x32/d3d9.dll
     install -Dm755 bars $out/libexec/the-desolate-hope/bars
+    install -Dm755 cover $out/libexec/the-desolate-hope/cover
     runHook postInstall
   '';
 
   postFixup = ''
-    wrapProgram $out/bin/the-desolate-hope ${lib.escapeShellArgs wrapperArgs} --set THEDESOLATEHOPE_DXVK $out/share/the-desolate-hope/d3d9.dll --set THEDESOLATEHOPE_BARS $out/libexec/the-desolate-hope/bars
+    wrapProgram $out/bin/the-desolate-hope ${lib.escapeShellArgs wrapperArgs} --set THEDESOLATEHOPE_DXVK $out/share/the-desolate-hope/d3d9.dll --set THEDESOLATEHOPE_BARS $out/libexec/the-desolate-hope/bars --set THEDESOLATEHOPE_COVER $out/libexec/the-desolate-hope/cover
   '';
 
   meta = {
