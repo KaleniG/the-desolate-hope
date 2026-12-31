@@ -5,7 +5,9 @@
  * While the game starts, you would see a small window, white areas and then the picture, which
  * looks like flickering. This puts a black window above all of that until the game's window (the
  * one with that class) has been as large as the screen for a moment, without a white area. In
- * the meantime, the program BARS (see bars.c) paints what is beside the picture. */
+ * the meantime, the program BARS (see bars.c) paints what is beside the picture.
+ *
+ * It also keeps the game's window where you see it, see place(). */
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <X11/extensions/Xrandr.h>
@@ -20,6 +22,7 @@
 #define READY 800   /* how long the game's window has to be there */
 #define WHITE 6000  /* longest wait for white areas to go; the game could really be white */
 #define LONGEST 20000 /* the game could show a message instead */
+#define AFTER 15000 /* how long to look after the window's place afterwards */
 
 static int ignore(Display *display, XErrorEvent *error) { (void)display; (void)error; return 0; }
 
@@ -94,6 +97,24 @@ static void below(Display *display, Window black) {
   XFlush(display);
 }
 
+/* When the game turns its small window into one as large as the screen, GNOME sometimes shows it at
+ * the right place, but the X server keeps it where the small one was. Then all clicks land beside
+ * where the mouse is. GNOME sees nothing to correct, so this moves the window without asking it:
+ * nobody is asked about windows that are marked with override_redirect. */
+static void place(Display *display, Window game, const XRRMonitorInfo *monitors, int count, int x, int y) {
+  XSetWindowAttributes mark = {.override_redirect = True};
+  Window child;
+  int at_x, at_y;
+  if (!XTranslateCoordinates(display, game, DefaultRootWindow(display), 0, 0, &at_x, &at_y, &child)) return;
+  if (at_x == x && at_y == y) return;
+  for (int i = 0; i < count; i++) if (at_x == monitors[i].x && at_y == monitors[i].y) return;
+  XChangeWindowAttributes(display, game, CWOverrideRedirect, &mark);
+  XMoveWindow(display, game, x, y);
+  mark.override_redirect = False;
+  XChangeWindowAttributes(display, game, CWOverrideRedirect, &mark);
+  XSync(display, False);
+}
+
 int main(int argc, char **argv) {
   if (argc != 5) return 2;
   Display *display = XOpenDisplay(NULL);
@@ -118,8 +139,17 @@ int main(int argc, char **argv) {
     Window game = find(display, DefaultRootWindow(display), argv[1], width, height, 2);
     ready = game ? ready + STEP : 0;
     if (!game || ready % 200) continue;
+    place(display, game, monitors, count, x, y);
     paint(argv[2], game, argv[3], argv[4]);
     if (waited < WHITE && white(display, game, width, height)) { ready = 0; waited += 200; }
+  }
+  XSelectInput(display, DefaultRootWindow(display), 0);
+  XDestroyWindow(display, black);
+  XSync(display, False);
+  for (int time = 0; time < AFTER; time += 250) {
+    Window game = find(display, DefaultRootWindow(display), argv[1], width, height, 2);
+    if (game) place(display, game, monitors, count, x, y);
+    usleep(250000);
   }
   XCloseDisplay(display);
   return 0;
