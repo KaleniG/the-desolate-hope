@@ -7,7 +7,7 @@
  * While the game starts, you would see a small window, white areas and then the picture, which
  * looks like flickering. This puts a black window above all of that until the game's window (the
  * one with that class) has been as large as the screen for a moment, without a white area. In
- * the meantime, the program BARS (see bars.c) paints what is beside the picture.
+ * the meantime, the program BARS (see bars.c) paints what is beside the picture; "-" for none.
  *
  * It also keeps the game's window where you see it, see place(). */
 #include <X11/Xlib.h>
@@ -75,6 +75,7 @@ static int white(Display *display, Window window, int width, int height) {
 static void paint(char *bars, Window window, char *width, char *height) {
   char number[32];
   snprintf(number, sizeof number, "%lu", window);
+  if (!strcmp(bars, "-")) return;
   pid_t pid = fork();
   if (pid == 0) { execl(bars, bars, number, width, height, (char *)NULL); _exit(1); }
   if (pid > 0) waitpid(pid, NULL, 0);
@@ -143,14 +144,23 @@ int main(int argc, char **argv) {
     Window game = find(display, DefaultRootWindow(display), argv[1], width, height, 2);
     ready = game ? ready + STEP : 0;
     if (!game || ready % 200) continue;
-    place(display, game, monitors, count, x, y);
+    if (alone) { /* the script may still move it to the middle */
+      static int last_x, last_y;
+      int at_x = 0, at_y = 0;
+      Window child;
+      XTranslateCoordinates(display, game, DefaultRootWindow(display), 0, 0, &at_x, &at_y, &child);
+      if (at_x != last_x || at_y != last_y) ready = 0;
+      last_x = at_x; last_y = at_y;
+    } else {
+      place(display, game, monitors, count, x, y);
+    }
     paint(argv[2], game, argv[3], argv[4]);
     if (waited < WHITE && white(display, game, width, height)) { ready = 0; waited += 200; }
   }
   if (alone) XSelectInput(display, DefaultRootWindow(display), 0);
   XDestroyWindow(display, black);
   XSync(display, False);
-  for (int time = 0; time < AFTER; time += 250) {
+  for (int time = 0; time < AFTER && !alone; time += 250) {
     Window game = find(display, DefaultRootWindow(display), argv[1], width, height, 2);
     if (game) place(display, game, monitors, count, x, y);
     usleep(250000);
