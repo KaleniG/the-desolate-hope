@@ -1,6 +1,8 @@
 /* Keeps the screen black until the game shows its picture.
  *
- *   cover CLASS BARS WIDTH HEIGHT      (several classes: with | between them)
+ *   cover CLASS BARS WIDTH HEIGHT [alone]
+ *
+ * CLASS can be several, with | between them. "alone" is for an X server without a desktop.
  *
  * While the game starts, you would see a small window, white areas and then the picture, which
  * looks like flickering. This puts a black window above all of that until the game's window (the
@@ -79,7 +81,8 @@ static void paint(char *bars, Window window, char *width, char *height) {
 }
 
 /* In an X server without a desktop, new windows would open above the black one for a moment. There,
- * this is what puts them on the screen, below it. On the desktop, only the desktop may do that. */
+ * this is what puts them on the screen, below it. On the desktop, only the desktop may do that:
+ * if this was faster than GNOME, right after the X server started, GNOME would crash. */
 static void below(Display *display, Window black) {
   while (XPending(display)) {
     XEvent event;
@@ -116,7 +119,8 @@ static void place(Display *display, Window game, const XRRMonitorInfo *monitors,
 }
 
 int main(int argc, char **argv) {
-  if (argc != 5) return 2;
+  if (argc != 5 && argc != 6) return 2;
+  int alone = argc == 6 && !strcmp(argv[5], "alone");
   Display *display = XOpenDisplay(NULL);
   if (!display) return 1;
   XSetErrorHandler(ignore);
@@ -131,10 +135,10 @@ int main(int argc, char **argv) {
   Window black = XCreateWindow(display, DefaultRootWindow(display), x, y, width, height, 0, CopyFromParent,
                                InputOutput, CopyFromParent, CWBackPixel | CWOverrideRedirect, &values);
   XMapRaised(display, black);
-  XSelectInput(display, DefaultRootWindow(display), SubstructureRedirectMask);
+  if (alone) XSelectInput(display, DefaultRootWindow(display), SubstructureRedirectMask);
   XSync(display, False);
   for (int time = 0, ready = 0, waited = 0; time < LONGEST && ready < READY; time += STEP) {
-    for (int i = 0; i < STEP / 5; i++) { usleep(5000); below(display, black); }
+    for (int i = 0; i < STEP / 5; i++) { usleep(5000); if (alone) below(display, black); }
     XRaiseWindow(display, black);
     Window game = find(display, DefaultRootWindow(display), argv[1], width, height, 2);
     ready = game ? ready + STEP : 0;
@@ -143,7 +147,7 @@ int main(int argc, char **argv) {
     paint(argv[2], game, argv[3], argv[4]);
     if (waited < WHITE && white(display, game, width, height)) { ready = 0; waited += 200; }
   }
-  XSelectInput(display, DefaultRootWindow(display), 0);
+  if (alone) XSelectInput(display, DefaultRootWindow(display), 0);
   XDestroyWindow(display, black);
   XSync(display, False);
   for (int time = 0; time < AFTER; time += 250) {
